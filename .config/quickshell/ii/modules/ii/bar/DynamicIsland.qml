@@ -63,6 +63,7 @@ Item {
 
     readonly property bool isMediaExpanded: activeState === "media" && hoverHandler.hovered
     readonly property bool isNotifExpanded: activeState === "notification" && hoverHandler.hovered
+    readonly property bool isExpanded: isMediaExpanded || isNotifExpanded
 
     // Clean app icon resolution for notifications (avoids red "image-missing" badge)
     readonly property string resolvedNotifAppIcon: {

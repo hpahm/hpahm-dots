@@ -100,8 +100,9 @@ Item { // Bar content region
         }
     }
 
-    Item { // Middle section (Dynamic Island - strictly centered on bar)
+    Item { // Middle section (Dynamic Island - strictly centered on bar, top z-order)
         id: middleSection
+        z: 100
         anchors {
             top: parent.top
             bottom: parent.bottom
@@ -112,6 +113,7 @@ Item { // Bar content region
 
         DynamicIsland {
             id: dynamicIsland
+            z: 100
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: Config.options.bar.bottom ? undefined : parent.top
             anchors.bottom: Config.options.bar.bottom ? parent.bottom : undefined
@@ -263,6 +265,10 @@ Item { // Bar content region
             MouseArea {
                 id: batteryRightPill
                 visible: Battery.available
+                opacity: dynamicIsland.isExpanded ? 0 : 1
+                Behavior on opacity {
+                    NumberAnimation { duration: 150 }
+                }
                 Layout.alignment: Qt.AlignVCenter
                 Layout.leftMargin: 2
                 Layout.rightMargin: 2
@@ -327,6 +333,11 @@ Item { // Bar content region
 
             // Weather
             Loader {
+                id: weatherLoader
+                opacity: dynamicIsland.isExpanded ? 0 : 1
+                Behavior on opacity {
+                    NumberAnimation { duration: 150 }
+                }
                 Layout.alignment: Qt.AlignVCenter
                 Layout.leftMargin: 2
                 Layout.rightMargin: 2
