@@ -13,6 +13,7 @@ import qs.modules.common.widgets
 Scope {
     id: bar
     property bool showBarBackground: Config.options.bar.showBackground
+    property bool transparentBar: false
 
     Variants {
         // For each monitor
@@ -108,6 +109,8 @@ Scope {
 
                     BarContent {
                         id: barContent
+                        transparentBar: bar.transparentBar
+                        onToggleTransparentRequested: bar.transparentBar = !bar.transparentBar
                         
                         implicitHeight: Appearance.sizes.barHeight
                         anchors {
@@ -156,7 +159,7 @@ Scope {
                             bottom: undefined
                         }
                         height: Appearance.rounding.screenRounding
-                        active: showBarBackground && Config.options.bar.cornerStyle === 0 // Hug
+                        active: showBarBackground && !bar.transparentBar && Config.options.bar.cornerStyle === 0 // Hug
 
                         states: State {
                             name: "bottom"
@@ -233,6 +236,10 @@ Scope {
 
         function open(): void {
             GlobalStates.barOpen = true
+        }
+
+        function toggleTransparent(): void {
+            bar.transparentBar = !bar.transparentBar
         }
     }
 

@@ -17,6 +17,14 @@ Item { // Bar content region
     property real useShortenedForm: (Appearance.sizes.barHellaShortenScreenWidthThreshold >= screen?.width) ? 2 : (Appearance.sizes.barShortenScreenWidthThreshold >= screen?.width) ? 1 : 0
     readonly property int centerSideModuleWidth: (useShortenedForm == 2) ? Appearance.sizes.barCenterSideModuleWidthHellaShortened : (useShortenedForm == 1) ? Appearance.sizes.barCenterSideModuleWidthShortened : Appearance.sizes.barCenterSideModuleWidth
     readonly property alias dynamicIslandItem: dynamicIsland
+    property bool transparentBar: false
+    signal toggleTransparentRequested()
+
+    readonly property bool isLightBackground: !Appearance.m3colors.darkmode || Appearance.colors.colLayer0Base.hslLightness > 0.5
+    readonly property color transparentFgColor: isLightBackground ? "#111111" : "#F5F5F7"
+    readonly property color transparentSubFgColor: isLightBackground ? Qt.rgba(0.07, 0.07, 0.07, 0.72) : Qt.rgba(0.96, 0.96, 0.97, 0.75)
+    readonly property color transparentPillBg: isLightBackground ? Qt.rgba(1, 1, 1, 0.55) : Qt.rgba(0, 0, 0, 0.45)
+    readonly property color transparentPillBorder: isLightBackground ? Qt.rgba(0, 0, 0, 0.12) : Qt.rgba(1, 1, 1, 0.12)
 
     component VerticalBarSeparator: Rectangle {
         Layout.topMargin: Appearance.sizes.baseBarHeight / 3
@@ -28,7 +36,7 @@ Item { // Bar content region
 
     // Background shadow
     Loader {
-        active: Config.options.bar.showBackground && Config.options.bar.cornerStyle === 1 && Config.options.bar.floatStyleShadow
+        active: Config.options.bar.showBackground && !root.transparentBar && Config.options.bar.cornerStyle === 1 && Config.options.bar.floatStyleShadow
         anchors.fill: barBackground
         sourceComponent: StyledRectangularShadow {
             anchors.fill: undefined // The loader's anchors act on this, and this should not have any anchor
@@ -42,10 +50,14 @@ Item { // Bar content region
             fill: parent
             margins: Config.options.bar.cornerStyle === 1 ? (Appearance.sizes.hyprlandGapsOut) : 0 // idk why but +1 is needed
         }
-        color: Config.options.bar.showBackground ? Appearance.colors.colLayer0 : "transparent"
+        color: (Config.options.bar.showBackground && !root.transparentBar) ? Appearance.colors.colLayer0 : "transparent"
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
-        border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
+        border.width: (Config.options.bar.cornerStyle === 1 && !root.transparentBar) ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
+
+        Behavior on color {
+            ColorAnimation { duration: 200 }
+        }
     }
 
     FocusedScrollMouseArea { // Left side | scroll to change brightness
@@ -55,8 +67,9 @@ Item { // Bar content region
             top: parent.top
             bottom: parent.bottom
             left: parent.left
-            right: middleSection.left
+            right: dynamicIsland.left
         }
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         implicitWidth: leftSectionRowLayout.implicitWidth
         implicitHeight: Appearance.sizes.baseBarHeight
 
@@ -64,8 +77,11 @@ Item { // Bar content region
         onScrollUp: Brightness.increaseBrightness()
         onMovedAway: GlobalStates.osdBrightnessOpen = false
         onPressed: event => {
-            if (event.button === Qt.LeftButton)
+            if (event.button === Qt.MiddleButton) {
+                root.toggleTransparentRequested();
+            } else if (event.button === Qt.LeftButton) {
                 GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
+            }
         }
 
         // Visual content
@@ -78,48 +94,66 @@ Item { // Bar content region
             anchors.verticalCenter: parent.verticalCenter
         }
 
-        RowLayout {
-            id: leftSectionRowLayout
-            anchors.fill: parent
-            spacing: 0
+        // Fit-content pill for LeftSidebarButton + ActiveWindow
+        Rectangle {
+            id: leftPillBg
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: Math.max(6, Appearance.rounding.screenRounding - 6)
+            width: Math.min(240, leftSectionRowLayout.implicitWidth + 24)
+            height: 28
+            radius: Appearance.rounding.full
+            color: root.transparentBar
+                ? root.transparentPillBg
+                : (barLeftSideMouseArea.hovered ? Appearance.colors.colLayer1Hover : Appearance.colors.colLayer1)
+            border.width: root.transparentBar ? 1 : 0
+            border.color: root.transparentPillBorder
 
-            LeftSidebarButton { // Left sidebar button
-                id: leftSidebarButton
-                Layout.alignment: Qt.AlignVCenter
-                Layout.leftMargin: Appearance.rounding.screenRounding
-                colBackground: barLeftSideMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+            Behavior on width {
+                NumberAnimation {
+                    duration: 180
+                    easing.type: Easing.OutCubic
+                }
             }
 
-            ActiveWindow {
-                Layout.leftMargin: 10 + (leftSidebarButton.visible ? 0 : Appearance.rounding.screenRounding)
-                Layout.rightMargin: Appearance.rounding.screenRounding
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                visible: root.useShortenedForm === 0
+            Behavior on color {
+                ColorAnimation { duration: 150 }
+            }
+
+            RowLayout {
+                id: leftSectionRowLayout
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 12
+                spacing: 8
+
+                LeftSidebarButton { // Left sidebar button
+                    id: leftSidebarButton
+                    Layout.alignment: Qt.AlignVCenter
+                    colBackground: "transparent"
+                }
+
+                ActiveWindow {
+                    id: activeWindowItem
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.fillWidth: true
+                    visible: root.useShortenedForm === 0
+                    colAppId: root.transparentBar ? root.transparentSubFgColor : Appearance.colors.colSubtext
+                    colTitle: root.transparentBar ? root.transparentFgColor : Appearance.colors.colOnLayer0
+                }
             }
         }
     }
 
-    Item { // Middle section (Dynamic Island - strictly centered on bar, top z-order)
-        id: middleSection
+    // Dynamic Island: direct child of root (full bar width), strictly centered on screen
+    DynamicIsland {
+        id: dynamicIsland
         z: 100
-        anchors {
-            top: parent.top
-            bottom: parent.bottom
-            horizontalCenter: parent.horizontalCenter
-        }
-        width: dynamicIsland.implicitWidth
-        implicitWidth: dynamicIsland.implicitWidth
-
-        DynamicIsland {
-            id: dynamicIsland
-            z: 100
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: Config.options.bar.bottom ? undefined : parent.top
-            anchors.bottom: Config.options.bar.bottom ? parent.bottom : undefined
-            anchors.topMargin: Config.options.bar.bottom ? 0 : Math.max(4, (Appearance.sizes.barHeight - 28) / 2)
-            anchors.bottomMargin: Config.options.bar.bottom ? Math.max(4, (Appearance.sizes.barHeight - 28) / 2) : 0
-        }
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: Config.options.bar.bottom ? undefined : parent.top
+        anchors.bottom: Config.options.bar.bottom ? parent.bottom : undefined
+        anchors.topMargin: Config.options.bar.bottom ? 0 : Math.max(4, (Appearance.sizes.barHeight - 28) / 2)
+        anchors.bottomMargin: Config.options.bar.bottom ? Math.max(4, (Appearance.sizes.barHeight - 28) / 2) : 0
     }
 
     FocusedScrollMouseArea { // Right side | scroll to change volume
@@ -128,9 +162,10 @@ Item { // Bar content region
         anchors {
             top: parent.top
             bottom: parent.bottom
-            left: middleSection.right
+            left: dynamicIsland.right
             right: parent.right
         }
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         implicitWidth: rightSectionRowLayout.implicitWidth
         implicitHeight: Appearance.sizes.baseBarHeight
 
@@ -138,7 +173,9 @@ Item { // Bar content region
         onScrollUp: Audio.incrementVolume();
         onMovedAway: GlobalStates.osdVolumeOpen = false;
         onPressed: event => {
-            if (event.button === Qt.LeftButton) {
+            if (event.button === Qt.MiddleButton) {
+                root.toggleTransparentRequested();
+            } else if (event.button === Qt.LeftButton) {
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
             }
         }
@@ -170,14 +207,14 @@ Item { // Bar content region
                 implicitHeight: indicatorsRowLayout.implicitHeight + 5 * 2
 
                 buttonRadius: Appearance.rounding.full
-                colBackground: barRightSideMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                colBackground: root.transparentBar ? root.transparentPillBg : (barRightSideMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1))
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 colRipple: Appearance.colors.colLayer1Active
                 colBackgroundToggled: Appearance.colors.colSecondaryContainer
                 colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
                 colRippleToggled: Appearance.colors.colSecondaryContainerActive
                 toggled: GlobalStates.sidebarRightOpen
-                property color colText: toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
+                property color colText: toggled ? Appearance.m3colors.m3onSecondaryContainer : (root.transparentBar ? root.transparentFgColor : Appearance.colors.colOnLayer0)
 
                 Behavior on colText {
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -280,7 +317,7 @@ Item { // Bar content region
                 readonly property bool isLow: !isCharging && Battery.percentage < 0.20
                 readonly property color accentColor: isCharging
                     ? Appearance.m3colors.m3success
-                    : (isLow ? Appearance.m3colors.m3error : Appearance.colors.colOnLayer1)
+                    : (isLow ? Appearance.m3colors.m3error : (root.transparentBar ? root.transparentFgColor : Appearance.colors.colOnLayer1))
 
                 Rectangle {
                     id: batteryPillBg
@@ -292,9 +329,11 @@ Item { // Bar content region
                         ? ColorUtils.transparentize(Appearance.m3colors.m3success, 0.85)
                         : (batteryRightPill.isLow
                             ? ColorUtils.transparentize(Appearance.m3colors.m3error, 0.85)
-                            : Appearance.colors.colLayer1)
-                    border.width: (batteryRightPill.isCharging || batteryRightPill.isLow) ? 1 : 0
-                    border.color: ColorUtils.transparentize(batteryRightPill.accentColor, 0.5)
+                            : (root.transparentBar ? root.transparentPillBg : Appearance.colors.colLayer1))
+                    border.width: (batteryRightPill.isCharging || batteryRightPill.isLow || root.transparentBar) ? 1 : 0
+                    border.color: (batteryRightPill.isCharging || batteryRightPill.isLow)
+                        ? ColorUtils.transparentize(batteryRightPill.accentColor, 0.5)
+                        : root.transparentPillBorder
 
                     RowLayout {
                         id: batteryPillRow
