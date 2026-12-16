@@ -31,8 +31,16 @@ Singleton {
     property bool wallpaperSelectorOpen: false
     property bool workspaceShowNumbers: false
 
+    // New feature panels
+    property bool accessibilityOpen: false
+    property bool resourceDashboardOpen: false
+    property bool windowManagerOpen: false
+    property bool dotfilesSyncOpen: false
+    property bool gameModeOpen: false
+    property bool liveActivitiesOpen: false
+
     onSidebarRightOpenChanged: {
-        if (GlobalStates.sidebarRightOpen) {
+        if (sidebarRightOpen) {
             Notifications.timeoutAll();
             Notifications.markAllRead();
         }

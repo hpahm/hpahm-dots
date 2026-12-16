@@ -2,6 +2,13 @@
 //@ pragma Env QS_NO_RELOAD_POPUP=1
 //@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
+//@ pragma Env QT_QPA_PLATFORM=wayland
+//@ pragma Env XDG_CURRENT_DESKTOP=Hyprland
+//@ pragma Env XDG_SESSION_DESKTOP=Hyprland
+//@ pragma Env QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+//@ pragma Env KDE_FULL_SESSION=false
+//@ pragma Env DESKTOP_SESSION=Hyprland
+//@ pragma Env QT_AUTO_SCREEN_SCALE_FACTOR=0
 
 // Adjust this to make the app smaller or larger
 //@ pragma Env QT_SCALE_FACTOR=1

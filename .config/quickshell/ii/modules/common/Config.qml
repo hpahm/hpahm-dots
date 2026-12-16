@@ -314,7 +314,11 @@ Singleton {
 
             property JsonObject conflictKiller: JsonObject {
                 property bool autoKillNotificationDaemons: false
-                property bool autoKillTrays: false
+                // Note: kded6 is no longer auto-killed as it's essential for KDE6 compatibility
+            }
+
+            property JsonObject polkit: JsonObject {
+                property bool enable: true // Disable if causing conflicts with KDE polkit agent
             }
 
             property JsonObject crosshair: JsonObject {
@@ -398,6 +402,7 @@ Singleton {
             }
 
             property JsonObject notifications: JsonObject {
+                property bool enable: true // Disable if causing KDE6 conflicts
                 property int timeout: 7000
                 property JsonObject monitor: JsonObject {
                     property bool enable: false
@@ -462,6 +467,7 @@ Singleton {
             }
 
             property JsonObject tray: JsonObject {
+                property bool enable: true // Disable if causing KDE6 crashes
                 property bool monochromeIcons: true
                 property bool showItemId: false
                 property bool invertPinnedItems: true // Makes the below a whitelist for the tray and blacklist for the pinned area
@@ -627,6 +633,96 @@ Singleton {
                 property JsonObject calendar: JsonObject {
                     property bool force2CharDayOfWeek: true
                 }
+            }
+
+            // Extended Resources Dashboard
+            property JsonObject resourcesExt: JsonObject {
+                property int updateInterval: 2000
+                property bool enableGpu: true
+                property bool enableDisk: true
+                property bool enableNetwork: true
+                property bool enableThermal: true
+                property bool enableFan: false
+                property int historyLength: 120
+            }
+
+            // Live Activities (Dynamic Island)
+            property JsonObject liveActivities: JsonObject {
+                property int updateInterval: 1000
+                property bool enableMedia: true
+                property bool enableTimers: true
+                property bool enableDownloads: true
+                property bool enableRecording: true
+                property bool enableCustom: true
+            }
+
+            // Dotfiles Sync
+            property JsonObject dotfilesSync: JsonObject {
+                property string repoPath: "~/dotfiles"
+                property string method: "stow" // stow, chezmoi, git-bare, symlink
+                property bool autoCommit: false
+                property int autoCommitInterval: 300
+                property bool autoPush: false
+                property string remoteName: "origin"
+                property string branchName: "main"
+                property list<string> ignoredPatterns: [ ".git", "*.swp", "*.tmp", "node_modules", ".DS_Store" ]
+                property bool useSecrets: false
+                property string secretsTool: "age" // age, sops, gpg
+                property string secretsFile: ".secrets.age"
+            }
+
+            // Window Manager Assistant
+            property JsonObject windowManager: JsonObject {
+                property string hyprlandConfigPath: "~/.config/hypr/hyprland.conf"
+                property bool autoApply: false
+                property bool swallowing: false
+            }
+
+            // Game Mode
+            property JsonObject gameMode: JsonObject {
+                property bool autoEnable: true
+                property list<string> gameProcesses: [ "steam", "steamwebhelper", "lutris", "heroic", "bottles", "wine", "wineserver", "mangohud", "gamemoderun", "feral-gamemode", "proton", "dxvk", "vkd3d" ]
+                property list<string> gameWindowClasses: [ "Steam", "Lutris", "Heroic", "Bottles", "Wine", "mangohud", "Minecraft", "Godot", "Unity", "UnrealEditor" ]
+                property bool disableCompositorEffects: true
+                property bool muteNotifications: true
+                property bool disableIdleInhibitor: false
+                property bool enableMangoHud: true
+                property bool enableDiscordRpc: true
+                property bool lowerAudioLatency: true
+            }
+
+            // Accessibility
+            property JsonObject accessibility: JsonObject {
+                property bool screenReaderEnabled: false
+                property string screenReaderVoice: "default"
+                property real screenReaderRate: 1.0
+                property real screenReaderPitch: 1.0
+                property real screenReaderVolume: 1.0
+                property bool magnifierEnabled: false
+                property real magnifierScale: 2.0
+                property bool magnifierFollowMouse: true
+                property bool magnifierFollowFocus: true
+                property bool magnifierSmooth: true
+                property bool highContrastEnabled: false
+                property string highContrastTheme: "auto"
+                property bool colorBlindEnabled: false
+                property string colorBlindType: "protanopia"
+                property real colorBlindStrength: 1.0
+                property bool voiceEnabled: false
+                property string voiceModel: "vosk-small"
+                property string voiceLanguage: "en-US"
+                property real voiceThreshold: 0.5
+                property bool reduceMotion: false
+                property bool largeTextEnabled: false
+                property real textScaleFactor: 1.25
+                property bool stickyKeys: false
+                property bool slowKeys: false
+                property int slowKeysDelay: 500
+                property bool bounceKeys: false
+                property int bounceKeysDelay: 500
+                property bool mouseKeys: false
+                property int mouseKeysSpeed: 10
+                property bool screenFlash: false
             }
         }
     }

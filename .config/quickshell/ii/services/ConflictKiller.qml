@@ -24,17 +24,13 @@ Singleton {
 
     Process {
         id: checkConflictsProc
-        command: ["bash", "-c", `echo "$(pidof kded6);$(pidof mako dunst)"`]
+        // Check for conflicting notification daemons only (not kded6 which is essential for KDE6)
+        command: ["bash", "-c", `echo "$(pidof mako dunst)"`]
         stdout: StdioCollector {
             onStreamFinished: {
                 const output = this.text;
-                const conflictingTrays = output.split(";")[0].trim().length > 0;
-                const conflictingNotifications = output.split(";")[1].trim().length > 0;
+                const conflictingNotifications = output.trim().length > 0;
                 var openDialog = false;
-                if (conflictingTrays) {
-                    if (!Config.options.conflictKiller.autoKillTrays) openDialog = true;
-                    else Quickshell.execDetached(["killall", "kded6"])
-                }
                 if (conflictingNotifications) {
                     if (!Config.options.conflictKiller.autoKillNotificationDaemons) openDialog = true;
                     else Quickshell.execDetached(["killall", "mako", "dunst"])

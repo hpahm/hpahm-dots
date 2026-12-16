@@ -4,10 +4,12 @@ import QtQuick
 import QtQuick.Layouts
 
 RippleButton {
+    id: root
     Layout.fillHeight: true
-    Layout.topMargin: Appearance.sizes.elevationMargin - Appearance.sizes.hyprlandGapsOut
-    implicitWidth: implicitHeight - topInset - bottomInset
-    buttonRadius: Appearance.rounding.normal
+    buttonRadius: Appearance.rounding.large
+    rippleEnabled: false
 
-    background.implicitHeight: 50
+    background: Rectangle {
+        color: "transparent"
+    }
 }

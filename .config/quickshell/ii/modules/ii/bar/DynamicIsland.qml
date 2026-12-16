@@ -16,10 +16,11 @@ import Quickshell.Services.UPower
 Item {
     id: root
 
-    // State machine: "charging" > "systemAlert" > "notification" > "media" > "idle"
+    // State machine: "charging" > "systemAlert" > "osd" > "notification" > "media" > "idle"
     readonly property string activeState: {
         if (chargingAlertActive) return "charging";
         if (systemAlertActive) return "systemAlert";
+        if (osdActive) return "osd";
         if (notificationActive && activeNotification !== null) return "notification";
         if (mediaActive) return "media";
         return "idle";
@@ -41,7 +42,20 @@ Item {
     property double _lastLowBattAlertMs: 0
     property bool _prevLowBatt: Battery.available && !Battery.isCharging && Battery.percentage < 0.15
 
-    // Priority 3: Incoming notification
+    // Priority 3: Brightness & Volume OSD
+    property bool osdActive: false
+    property string osdMode: "volume" // "volume" | "brightness"
+    property bool _osdReady: false
+    readonly property var activeBrightnessMonitor: Brightness.getMonitorForScreen(root.QsWindow.window?.screen) ?? Brightness.monitors[0] ?? null
+    readonly property real osdValue: osdMode === "brightness"
+        ? (activeBrightnessMonitor?.brightness ?? 0)
+        : (Audio.sink?.audio?.volume ?? 0)
+    readonly property bool osdMuted: osdMode === "volume" && (Audio.sink?.audio?.muted ?? false)
+    readonly property color osdAccentColor: osdMode === "brightness"
+        ? "#FFD60A"
+        : (osdMuted ? "#FF453A" : "#0A84FF")
+
+    // Priority 4: Incoming notification
     property bool notificationActive: false
     property bool notificationExpanded: false
     property var activeNotification: null
@@ -119,6 +133,7 @@ Item {
         switch (activeState) {
             case "charging": return Math.max(236, chargingView.implicitWidth + 28) + privacyReservedWidth;
             case "systemAlert": return Math.max(220, systemAlertView.implicitWidth + 28) + privacyReservedWidth;
+            case "osd": return 260 + privacyReservedWidth;
             case "notification": return (isNotifExpanded ? 376 : Math.min(Math.max(compactNotifRow.implicitWidth + 28, 140), 280)) + privacyReservedWidth;
             case "media": return (isMediaExpanded ? 372 : 244) + privacyReservedWidth;
             default: return clockText.implicitWidth + 32 + (hasPrivacyIndicator ? privacyRow.implicitWidth + 10 : 0);
@@ -129,6 +144,7 @@ Item {
         switch (activeState) {
             case "charging": return 34;
             case "systemAlert": return 36;
+            case "osd": return 36;
             case "notification": return isNotifExpanded
                 ? Math.min(120, Math.max(72, expandedNotifTextCol.implicitHeight + 24))
                 : 28;
@@ -160,6 +176,11 @@ Item {
     HoverHandler {
         id: hoverHandler
         onHoveredChanged: {
+            if (hovered && root.activeState === "osd") {
+                osdTimer.stop();
+            } else if (!hovered && root.activeState === "osd") {
+                osdTimer.restart();
+            }
             if (hovered && root.activeState === "notification") {
                 notifTimer.stop();
             } else if (!hovered && root.activeState === "notification") {
@@ -169,6 +190,48 @@ Item {
             if (!hovered && !MprisController.isPlaying) {
                 root._wasMediaActive = false;
             }
+        }
+    }
+
+    // Arm OSD listeners after initial startup bindings settle
+    Timer {
+        interval: 800
+        running: true
+        repeat: false
+        onTriggered: root._osdReady = true
+    }
+
+    Timer {
+        id: osdTimer
+        interval: 2200
+        repeat: false
+        onTriggered: root.osdActive = false
+    }
+
+    function triggerOsd(mode) {
+        if (!root._osdReady) return;
+        root.osdMode = mode;
+        root.osdActive = true;
+        osdIconPopAnim.restart();
+        if (!hoverHandler.hovered) {
+            osdTimer.restart();
+        }
+    }
+
+    Connections {
+        target: Audio.sink?.audio ?? null
+        function onVolumeChanged() {
+            root.triggerOsd("volume");
+        }
+        function onMutedChanged() {
+            root.triggerOsd("volume");
+        }
+    }
+
+    Connections {
+        target: Brightness
+        function onBrightnessChanged() {
+            root.triggerOsd("brightness");
         }
     }
 
@@ -237,21 +300,20 @@ Item {
         }
     }
 
-    // Priority 2: System Alerts (High CPU / RAM >= 90% for 5s, 2m cooldown)
-    Timer {
-        id: resourceMonitorTimer
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: {
+    // Priority 2: System Alerts (High CPU / RAM >= 90% for ~5s, 2m cooldown; event-driven from ResourceUsage)
+    property double _highLoadStartMs: 0
+    Connections {
+        target: ResourceUsage
+        function onCpuUsageChanged() {
             const cpuHigh = ResourceUsage.cpuUsage >= 0.90;
             const ramHigh = ResourceUsage.memoryUsedPercentage >= 0.90;
+            const now = Date.now();
             if (cpuHigh || ramHigh) {
-                root._highLoadSeconds++;
-                const now = Date.now();
-                if (root._highLoadSeconds >= 5 && (now - root._lastLoadAlertMs >= 120000)) {
+                if (root._highLoadStartMs === 0) {
+                    root._highLoadStartMs = now;
+                } else if ((now - root._highLoadStartMs >= 5000) && (now - root._lastLoadAlertMs >= 120000)) {
                     root._lastLoadAlertMs = now;
-                    root._highLoadSeconds = 0;
+                    root._highLoadStartMs = 0;
                     const cpuPct = Math.round(ResourceUsage.cpuUsage * 100);
                     const ramPct = Math.round(ResourceUsage.memoryUsedPercentage * 100);
                     root.systemAlertType = "load";
@@ -268,7 +330,7 @@ Item {
                     systemAlertTimer.restart();
                 }
             } else {
-                root._highLoadSeconds = 0;
+                root._highLoadStartMs = 0;
             }
         }
     }
@@ -439,10 +501,11 @@ Item {
         anchors.fill: parent
         radius: Math.min(height / 2, Appearance.rounding.verylarge)
         color: "#000000"
-        border.width: (root.activeState === "charging" || root.activeState === "systemAlert") ? 1.5 : 1
+        border.width: (root.activeState === "charging" || root.activeState === "systemAlert" || root.activeState === "osd") ? 1.5 : 1
         border.color: {
             if (root.activeState === "charging") return "#30D158";
             if (root.activeState === "systemAlert") return root.systemAlertColor;
+            if (root.activeState === "osd") return ColorUtils.transparentize(root.osdAccentColor, 0.35);
             return Qt.rgba(1, 1, 1, 0.1);
         }
         clip: true
@@ -647,6 +710,137 @@ Item {
         }
 
         // ============================================================
+        // STATE 2.5: BRIGHTNESS & VOLUME OSD (INTERACTIVE)
+        // ============================================================
+        RowLayout {
+            id: osdView
+            anchors {
+                top: parent.top
+                bottom: parent.bottom
+                left: parent.left
+                right: privacyBadge.visible ? privacyBadge.left : parent.right
+                leftMargin: 10
+                rightMargin: privacyBadge.visible ? 6 : 12
+            }
+            spacing: 10
+            visible: opacity > 0.01
+            opacity: root.activeState === "osd" ? 1 : 0
+
+            Behavior on opacity {
+                NumberAnimation { duration: 150 }
+            }
+
+            Rectangle {
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: 24
+                implicitHeight: 24
+                radius: 12
+                color: ColorUtils.transparentize(root.osdAccentColor, 0.78)
+
+                MaterialSymbol {
+                    id: osdIcon
+                    anchors.centerIn: parent
+                    fill: 1
+                    iconSize: 15
+                    color: root.osdAccentColor
+                    text: {
+                        if (root.osdMode === "brightness") return "light_mode";
+                        if (root.osdMuted || root.osdValue <= 0.001) return "volume_off";
+                        if (root.osdValue < 0.45) return "volume_down";
+                        return "volume_up";
+                    }
+
+                    SequentialAnimation on scale {
+                        id: osdIconPopAnim
+                        running: false
+                        NumberAnimation { from: 0.85; to: 1.22; duration: 140; easing.type: Easing.OutBack }
+                        NumberAnimation { from: 1.22; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+                    }
+                }
+            }
+
+            Item {
+                id: osdSliderContainer
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+                implicitHeight: 20
+
+                readonly property real clampedVal: Math.max(0, Math.min(1, isNaN(root.osdValue) ? 0 : root.osdValue))
+
+                Rectangle {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                    }
+                    height: osdSliderMouse.containsMouse || osdSliderMouse.pressed ? 8 : 6
+                    radius: height / 2
+                    color: Qt.rgba(1, 1, 1, 0.14)
+                    clip: true
+
+                    Behavior on height {
+                        NumberAnimation { duration: 110 }
+                    }
+
+                    Rectangle {
+                        anchors {
+                            left: parent.left
+                            top: parent.top
+                            bottom: parent.bottom
+                        }
+                        width: parent.width * osdSliderContainer.clampedVal
+                        radius: parent.radius
+                        color: root.osdMuted ? "#FF453A" : "#F5F5F7"
+
+                        Behavior on width {
+                            enabled: !osdSliderMouse.pressed
+                            NumberAnimation { duration: 100; easing.type: Easing.OutCubic }
+                        }
+                    }
+                }
+
+                MouseArea {
+                    id: osdSliderMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+
+                    function applyValue(ratio) {
+                        const clamped = Math.max(0, Math.min(1, ratio));
+                        if (root.osdMode === "brightness") {
+                            if (root.activeBrightnessMonitor) {
+                                root.activeBrightnessMonitor.setBrightness(clamped);
+                            }
+                        } else if (Audio.sink?.audio) {
+                            Audio.sink.audio.muted = false;
+                            Audio.sink.audio.volume = clamped;
+                        }
+                        if (!hoverHandler.hovered) osdTimer.restart();
+                    }
+
+                    onPressed: mouse => applyValue(mouse.x / width)
+                    onPositionChanged: mouse => {
+                        if (pressed) applyValue(mouse.x / width);
+                    }
+                    onWheel: wheel => {
+                        const step = wheel.angleDelta.y > 0 ? 0.05 : -0.05;
+                        applyValue(osdSliderContainer.clampedVal + step);
+                    }
+                }
+            }
+
+            StyledText {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.minimumWidth: 34
+                horizontalAlignment: Text.AlignRight
+                text: root.osdMuted ? "Mute" : `${Math.round(osdSliderContainer.clampedVal * 100)}%`
+                font.pixelSize: 12
+                font.weight: Font.Bold
+                color: root.osdMuted ? "#FF453A" : "#F5F5F7"
+            }
+        }
+
+        // ============================================================
         // STATE 3: INCOMING NOTIFICATION (2-STEP: COMPACT -> HOVER EXPAND)
         // ============================================================
         Item {
@@ -840,6 +1034,8 @@ Item {
                                 id: compactArt
                                 anchors.fill: parent
                                 source: MprisController.activeTrack?.artUrl ?? ""
+                                sourceSize: Qt.size(22, 22)
+                                cache: false
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 visible: status === Image.Ready
@@ -963,6 +1159,8 @@ Item {
                                     id: expandedArt
                                     anchors.fill: parent
                                     source: MprisController.activeTrack?.artUrl ?? ""
+                                    sourceSize: Qt.size(48, 48)
+                                    cache: false
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     visible: status === Image.Ready

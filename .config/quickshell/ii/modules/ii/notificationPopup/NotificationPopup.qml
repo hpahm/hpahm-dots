@@ -13,7 +13,8 @@ Scope {
 
     PanelWindow {
         id: root
-        visible: (Notifications.popupList.length > 0) && !GlobalStates.screenLocked
+        // Hidden when Notifications service is enabled (Dynamic Island handles notifications)
+        visible: (Notifications.popupList.length > 0) && !GlobalStates.screenLocked && !Notifications.enabled
         screen: Quickshell.screens.find(s => Config.options.notifications.forceMonitor.enable ? s.name === Config.options.notifications.forceMonitor.name : s.name === Hyprland.focusedMonitor?.name) ?? null
 
         WlrLayershell.namespace: "quickshell:notificationPopup"

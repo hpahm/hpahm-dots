@@ -2,6 +2,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions as CF
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
@@ -25,7 +26,7 @@ Scope { // Scope
             // Window
             required property var modelData
             screen: modelData
-            visible: !GlobalStates.screenLocked
+            visible: !GlobalStates.screenLocked && Config.options?.dock.enable
 
             property bool reveal: root.pinned || (Config.options?.dock.hoverToReveal && dockMouseArea.containsMouse) || dockApps.requestDockShow || (!ToplevelManager.activeToplevel?.activated)
 
@@ -35,13 +36,13 @@ Scope { // Scope
                 right: true
             }
 
-            exclusiveZone: root.pinned ? implicitHeight - (Appearance.sizes.hyprlandGapsOut) - (Appearance.sizes.elevationMargin - Appearance.sizes.hyprlandGapsOut) : 0
+            exclusiveZone: root.pinned ? (60 + Appearance.sizes.hyprlandGapsOut) : 0
 
             implicitWidth: dockBackground.implicitWidth
             WlrLayershell.namespace: "quickshell:dock"
             color: "transparent"
 
-            implicitHeight: (Config.options?.dock.height ?? 70) + Appearance.sizes.elevationMargin + Appearance.sizes.hyprlandGapsOut
+            implicitHeight: 100
 
             mask: Region {
                 item: dockMouseArea
@@ -75,68 +76,87 @@ Scope { // Scope
                             horizontalCenter: parent.horizontalCenter
                         }
 
-                        implicitWidth: dockRow.implicitWidth + 5 * 2
-                        height: parent.height - Appearance.sizes.elevationMargin - Appearance.sizes.hyprlandGapsOut
+                        implicitWidth: dockRow.implicitWidth + 10 * 2
+                        height: parent.height
 
+                        // Frosted glass background with shadow
                         StyledRectangularShadow {
                             target: dockVisualBackground
+                            opacity: 0.28
+                            offset: Qt.vector2d(0, 4)
+                            spread: 0.06
                         }
-                        Rectangle { // The real rectangle that is visible
+
+                        // Single uniform macOS frosted glass background
+                        Rectangle {
                             id: dockVisualBackground
                             property real margin: Appearance.sizes.elevationMargin
-                            anchors.fill: parent
-                            anchors.topMargin: Appearance.sizes.elevationMargin
-                            anchors.bottomMargin: Appearance.sizes.hyprlandGapsOut
-                            color: Appearance.colors.colLayer0
+                            anchors {
+                                left: parent.left
+                                right: parent.right
+                                bottom: parent.bottom
+                                bottomMargin: Appearance.sizes.hyprlandGapsOut
+                            }
+                            height: 58
+                            color: Qt.rgba(0.07, 0.07, 0.09, 0.78)
                             border.width: 1
-                            border.color: Appearance.colors.colLayer0Border
-                            radius: Appearance.rounding.large
+                            border.color: Qt.rgba(1, 1, 1, 0.16)
+                            radius: 18
                         }
 
                         RowLayout {
                             id: dockRow
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            spacing: 3
-                            property real padding: 5
-
-                            VerticalButtonGroup {
-                                Layout.topMargin: Appearance.sizes.hyprlandGapsOut // why does this work
-                                GroupButton {
-                                    // Pin button
-                                    baseWidth: 35
-                                    baseHeight: 35
-                                    clickedWidth: baseWidth
-                                    clickedHeight: baseHeight + 20
-                                    buttonRadius: Appearance.rounding.normal
-                                    toggled: root.pinned
-                                    onClicked: root.pinned = !root.pinned
-                                    contentItem: MaterialSymbol {
-                                        text: "keep"
-                                        horizontalAlignment: Text.AlignHCenter
-                                        iconSize: Appearance.font.pixelSize.larger
-                                        color: root.pinned ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer0
-                                    }
-                                }
+                            anchors {
+                                bottom: parent.bottom
+                                bottomMargin: Appearance.sizes.hyprlandGapsOut
+                                horizontalCenter: parent.horizontalCenter
                             }
-                            DockSeparator {}
+                            height: 58
+                            spacing: 6
+                            property real padding: 0
+
+                            // Pinned + Running apps (handled cleanly by DockApps)
                             DockApps {
                                 id: dockApps
                                 buttonPadding: dockRow.padding
                             }
-                            DockSeparator {}
+
+                            // Vertical divider before launcher button
+                            DockSeparator {
+                                orientation: "vertical"
+                                Layout.topMargin: 14
+                                Layout.bottomMargin: 14
+                                Layout.leftMargin: 2
+                                Layout.rightMargin: 2
+                                implicitWidth: 1
+                                implicitHeight: 30
+                            }
+
+                            // Clean 9-dot App Launcher button (no gray circle)
                             DockButton {
-                                Layout.fillHeight: true
+                                id: appsLaunchButton
+                                Layout.preferredWidth: 38
+                                Layout.preferredHeight: 58
+                                topPadding: 0
+                                bottomPadding: 0
+                                leftPadding: 0
+                                rightPadding: 0
                                 onClicked: GlobalStates.overviewOpen = !GlobalStates.overviewOpen
-                                topInset: Appearance.sizes.hyprlandGapsOut + dockRow.padding
-                                bottomInset: Appearance.sizes.hyprlandGapsOut + dockRow.padding
-                                contentItem: MaterialSymbol {
+
+                                contentItem: Item {
                                     anchors.fill: parent
-                                    horizontalAlignment: Text.AlignHCenter
-                                    font.pixelSize: parent.width / 2
-                                    text: "apps"
-                                    color: Appearance.colors.colOnLayer0
+                                    MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: "apps"
+                                        iconSize: 22
+                                        color: "#FFFFFF"
+                                        scale: appsLaunchButton.hovered ? 1.2 : 1.0
+
+                                        Behavior on scale {
+                                            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                                        }
+                                    }
                                 }
                             }
                         }

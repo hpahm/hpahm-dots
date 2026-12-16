@@ -7,9 +7,8 @@ import Quickshell.Services.Polkit
 
 Singleton {
     id: root
-    property alias agent: polkitAgent
-    property alias active: polkitAgent.isActive
-    property alias flow: polkitAgent.flow
+    property bool enabled: Config.options.polkit.enable
+
     property bool interactionAvailable: false
     property string cleanMessage: {
         if (!root.flow) return "";
@@ -18,19 +17,26 @@ Singleton {
             : root.flow.message
     }
     property string cleanPrompt: {
-        const inputPrompt = PolkitService.flow?.inputPrompt.trim() ?? "";
+        const inputPrompt = root.flow?.inputPrompt.trim() ?? "";
         const cleanedInputPrompt = inputPrompt.endsWith(":") ? inputPrompt.slice(0, -1) : inputPrompt;
-        const usePasswordChars = !PolkitService.flow?.responseVisible ?? true
+        const usePasswordChars = !root.flow?.responseVisible ?? true
         return cleanedInputPrompt || (usePasswordChars ? Translation.tr("Password") : Translation.tr("Input"))
     }
 
+    // Aliases that reference the loaded PolkitAgent
+    property var agent: polkitLoader.item
+    property bool active: polkitLoader.item?.isActive ?? false
+    property var flow: polkitLoader.item
+
     function cancel() {
-        root.flow.cancelAuthenticationRequest()
+        if (root.flow) root.flow.cancelAuthenticationRequest()
     }
 
     function submit(string) {
-        root.flow.submit(string)
-        root.interactionAvailable = false
+        if (root.flow) {
+            root.flow.submit(string)
+            root.interactionAvailable = false
+        }
     }
 
     Connections {
@@ -40,10 +46,14 @@ Singleton {
         }
     }
 
-    PolkitAgent {
-        id: polkitAgent
-        onAuthenticationRequestStarted: {
-            root.interactionAvailable = true;
+    Loader {
+        id: polkitLoader
+        active: root.enabled
+        sourceComponent: PolkitAgent {
+            id: polkitAgent
+            onAuthenticationRequestStarted: {
+                root.interactionAvailable = true;
+            }
         }
     }
 }

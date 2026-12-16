@@ -53,10 +53,10 @@ Item {
         anchors.fill: parent
         implicitHeight: parent.height - Appearance.sizes.hyprlandGapsOut * 2
         implicitWidth: sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
-        color: Appearance.colors.colLayer0
+        color: Qt.rgba(0.08, 0.08, 0.10, 0.80)
         border.width: 1
-        border.color: Appearance.colors.colLayer0Border
-        radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
+        border.color: Qt.rgba(1, 1, 1, 0.14)
+        radius: 24
 
         ColumnLayout {
             anchors.fill: parent
@@ -91,7 +91,7 @@ Item {
 
             LoaderedQuickPanelImplementation {
                 styleName: "android"
-                sourceComponent: AndroidQuickPanel {
+                sourceComponent: MacOSQuickPanel {
                     editMode: root.editMode
                 }
             }
@@ -217,7 +217,9 @@ Item {
                 bottom: parent.bottom
                 left: parent.left
             }
-            color: Appearance.colors.colLayer1
+            color: Qt.rgba(1, 1, 1, 0.07)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.11)
             radius: height / 2
             implicitWidth: uptimeRow.implicitWidth + 24
             implicitHeight: uptimeRow.implicitHeight + 8
@@ -252,12 +254,12 @@ Item {
                 bottom: parent.bottom
                 right: parent.right
             }
-            color: Appearance.colors.colLayer1
+            color: Qt.rgba(1, 1, 1, 0.07)
             padding: 4
 
             QuickToggleButton {
                 toggled: root.editMode
-                visible: Config.options.sidebar.quickToggles.style === "android"
+                visible: false
                 buttonIcon: "edit"
                 onClicked: root.editMode = !root.editMode
                 StyledToolTip {
